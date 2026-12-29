@@ -1,10 +1,10 @@
 from typing import Dict, List, Optional
 
 import torch
-import torch.nn.functional as F
 from transformers.tokenization_utils_base import PreTrainedTokenizerBase
 
 from xturing.datasets.preference_dataset import PreferenceDatasetMeta
+from xturing.preprocessors.label_mask import pad_label_masks
 
 
 class PreferenceDataCollator:
@@ -71,15 +71,8 @@ class PreferenceDataCollator:
         )
 
         dim = padded["input_ids"].shape[-1]
-        label_masks = torch.stack(
-            [
-                F.pad(
-                    torch.tensor(s["label_mask"]),
-                    (0, dim - len(s["label_mask"])),
-                    value=False,
-                )
-                for s in samples
-            ]
+        label_masks = pad_label_masks(
+            [s["label_mask"] for s in samples], dim, self.tokenizer.padding_side
         )
 
         # Build labels: copy input_ids shifted by 1, masked with -100 for prompt tokens

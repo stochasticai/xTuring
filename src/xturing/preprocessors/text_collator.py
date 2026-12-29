@@ -1,10 +1,10 @@
 from typing import Dict, List, Optional
 
 import torch
-import torch.nn.functional as F
 from transformers.tokenization_utils_base import PreTrainedTokenizerBase
 
 from xturing.datasets import TextDatasetMeta
+from xturing.preprocessors.label_mask import pad_label_masks
 
 
 class TextDataCollator:
@@ -31,7 +31,7 @@ class TextDataCollator:
 
             if "target" in sample:
                 input_target = self.tokenizer(sample["target"])
-                input_ids += input_target["input_ids"]
+                input_ids = input_ids + input_target["input_ids"]
 
             input_ids = input_ids[: self.max_length - 1]
             input_ids.append(self.tokenizer.eos_token_id)
@@ -44,7 +44,7 @@ class TextDataCollator:
             else:
                 label_mask = [True] * len(input_text["input_ids"])
 
-            label_mask = label_mask[: self.max_length]
+            label_mask = label_mask[: self.max_length - 1]
             label_mask = label_mask + [True]
 
             flatten_samples.append(
@@ -64,11 +64,8 @@ class TextDataCollator:
 
         dim = batch["input_ids"].shape[-1]
 
-        batch["label_masks"] = torch.stack(
-            [
-                F.pad(torch.tensor(x), (0, dim - len(x)), value=False)
-                for x in label_masks
-            ]
+        batch["label_masks"] = pad_label_masks(
+            label_masks, dim, self.tokenizer.padding_side
         )
 
         batch["targets"] = torch.roll(batch["input_ids"], -1, -1)

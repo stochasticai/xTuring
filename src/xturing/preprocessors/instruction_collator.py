@@ -1,10 +1,10 @@
 from typing import Optional
 
 import torch
-import torch.nn.functional as F
 from transformers.tokenization_utils_base import PreTrainedTokenizerBase
 
 from xturing.datasets import InstructionDatasetMeta
+from xturing.preprocessors.label_mask import pad_label_masks
 
 
 class InstructionDataCollator:
@@ -121,11 +121,8 @@ class InstructionDataCollator:
         )
         dim = batch["input_ids"].shape[-1]
 
-        batch["label_masks"] = torch.stack(
-            [
-                F.pad(torch.tensor(x), (0, dim - len(x)), value=False)
-                for x in label_masks
-            ]
+        batch["label_masks"] = pad_label_masks(
+            label_masks, dim, self.tokenizer.padding_side
         )
         batch["targets"] = torch.roll(batch["input_ids"], -1, -1)
 
