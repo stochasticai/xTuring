@@ -19,5 +19,8 @@ class CrossEntropyLoss(nn.CrossEntropyLoss):
             mask = mask.view(-1).bool()
             input = input[mask]
             target = target[mask]
+            if target.numel() == 0:
+                # The mean over no tokens is NaN, which would break the weights.
+                return input.sum()
 
         return super().forward(input, target)

@@ -128,10 +128,15 @@ class CausalEngine(BaseEngine):
                 attention_mask=batch.get("attention_mask", None),
             )
 
-        if "label_mask" in batch:
-            loss = self.loss_fct(
-                outputs.get("logits"), batch["targets"], mask=batch["label_mask"]
-            )
+        if "label_masks" in batch:
+            # targets are the input ids shifted left by one, so shift the mask too.
+            # The last position has no next token to predict.
+            mask = torch.roll(batch["label_masks"], -1, -1)
+            mask[..., -1] = False
+            if "attention_mask" in batch:
+                # With left padding, padding comes right before the first token.
+                mask = mask & batch["attention_mask"].bool()
+            loss = self.loss_fct(outputs.get("logits"), batch["targets"], mask=mask)
         else:
             loss = self.loss_fct(outputs.get("logits"), batch["targets"])
 
